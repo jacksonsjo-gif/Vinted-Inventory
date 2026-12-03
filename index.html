@@ -1,0 +1,897 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vinted Inventory Manager</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+:root {
+  --bg: #f5f4f0;
+  --card: #ffffff;
+  --ink: #292b28;
+  --muted: #777b73;
+  --accent: #71816c;
+  --accent-dark: #52634d;
+  --line: #e5e5df;
+  --danger: #a84e4e;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Arial, sans-serif;
+}
+header {
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  padding: 20px 5%;
+}
+.header-inner {
+  max-width: 1100px;
+  margin: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+}
+h1 { margin: 0; font-size: 23px; }
+.subtitle { color: var(--muted); font-size: 13px; margin-top: 5px; }
+main {
+  max-width: 1100px;
+  margin: 25px auto;
+  padding: 0 18px 50px;
+}
+.tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+button, .tab {
+  border: 0;
+  border-radius: 8px;
+  padding: 11px 15px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.tab {
+  background: #e9e9e3;
+  color: var(--ink);
+}
+.tab.active, .primary {
+  background: var(--accent);
+  color: white;
+}
+.primary:hover { background: var(--accent-dark); }
+.secondary {
+  background: #eeeee9;
+  color: var(--ink);
+}
+.danger {
+  background: #f6e8e8;
+  color: var(--danger);
+}
+.panel {
+  display: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 22px;
+  margin-bottom: 18px;
+}
+.panel.active { display: block; }
+h2 { font-size: 19px; margin: 0 0 15px; }
+h3 { font-size: 15px; margin: 20px 0 10px; }
+label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 13px 0 6px;
+}
+input, select, textarea {
+  width: 100%;
+  border: 1px solid #dcded7;
+  border-radius: 8px;
+  padding: 11px;
+  font-size: 14px;
+  background: white;
+  color: var(--ink);
+}
+textarea { min-height: 80px; resize: vertical; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 17px;
+}
+#reader {
+  max-width: 500px;
+  margin: 15px auto;
+}
+.result-card, .item-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 15px;
+  margin-top: 12px;
+  background: white;
+}
+.item-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.item-card p { margin: 5px 0; font-size: 13px; color: var(--muted); }
+.item-card strong { font-size: 15px; }
+.item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.item-actions button { padding: 8px 10px; }
+.status {
+  display: inline-block;
+  padding: 5px 9px;
+  background: #edf1e9;
+  color: var(--accent-dark);
+  border-radius: 20px;
+  font-size: 11px;
+}
+.notice {
+  display: none;
+  padding: 12px;
+  border-radius: 8px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.notice.show { display: block; }
+.notice.error { background: #f8e9e9; color: #943f3f; }
+.notice.success { background: #eaf1e7; color: #496143; }
+.muted { color: var(--muted); font-size: 13px; }
+#photoPreview {
+  display: none;
+  max-width: 150px;
+  max-height: 150px;
+  margin-top: 10px;
+  border-radius: 8px;
+}
+.bin-row {
+  border-bottom: 1px solid var(--line);
+  padding: 13px 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bin-row:last-child { border: 0; }
+.small { font-size: 12px; color: var(--muted); }
+@media(max-width:600px) {
+  .grid { grid-template-columns: 1fr; }
+  header { padding: 17px; }
+  h1 { font-size: 20px; }
+  .panel { padding: 16px; }
+  .item-card { flex-direction: column; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="header-inner">
+    <div>
+      <h1>Vinted Inventory</h1>
+      <div class="subtitle">Your personal inventory and listing manager</div>
+    </div>
+    <span class="status" id="connectionStatus">Not connected</span>
+  </div>
+</header>
+
+<main>
+
+<div class="tabs">
+  <button class="tab active" data-panel="scanner">Scan / Search</button>
+  <button class="tab" data-panel="items">All Items</button>
+  <button class="tab" data-panel="add">Add Item</button>
+  <button class="tab" data-panel="bins">Bins</button>
+</div>
+
+<div id="notice" class="notice"></div>
+
+<!-- SCANNER -->
+<section id="scanner" class="panel active">
+  <h2>Find an Item or Bin</h2>
+  <p class="muted">Scan a barcode or QR code to look up an item or storage bin.</p>
+
+  <div class="actions">
+    <button class="primary" onclick="startScanner()">Open Camera Scanner</button>
+    <button class="secondary" onclick="stopScanner()">Stop Camera</button>
+  </div>
+
+  <div id="reader"></div>
+
+  <label for="lookupCode">Enter SKU or Bin ID manually</label>
+  <input id="lookupCode" placeholder="Example: ITEM-001 or BIN-001">
+
+  <div class="actions">
+    <button class="primary" onclick="lookup()">Search Inventory</button>
+  </div>
+
+  <div id="lookupResults"></div>
+</section>
+
+<!-- ALL ITEMS -->
+<section id="items" class="panel">
+  <h2>All Inventory</h2>
+  <input id="itemSearch" placeholder="Search SKU, name, category, size or bin..."
+         oninput="renderItems()">
+
+  <div class="actions">
+    <button class="secondary" onclick="loadInventory()">Refresh Inventory</button>
+    <button class="primary" onclick="openPanel('add')">Add New Item</button>
+  </div>
+
+  <div id="itemList"></div>
+</section>
+
+<!-- ADD / EDIT ITEM -->
+<section id="add" class="panel">
+  <h2 id="itemFormTitle">Add New Item</h2>
+  <p class="muted">Enter the details you want saved to your inventory spreadsheet.</p>
+
+  <input type="hidden" id="originalSku">
+
+  <div class="grid">
+    <div>
+      <label for="sku">SKU / Barcode *</label>
+      <input id="sku" placeholder="Example: VINTED-001">
+    </div>
+    <div>
+      <label for="itemName">Item Name *</label>
+      <input id="itemName" placeholder="Example: Carhartt Jacket">
+    </div>
+    <div>
+      <label for="category">Category</label>
+      <input id="category" placeholder="Example: Jacket">
+    </div>
+    <div>
+      <label for="size">Size / Variant</label>
+      <input id="size" placeholder="Example: XXL">
+    </div>
+    <div>
+      <label for="quantity">Quantity</label>
+      <input id="quantity" type="number" min="1" value="1">
+    </div>
+    <div>
+      <label for="status">Status</label>
+      <select id="status">
+        <option>Available</option>
+        <option>Draft</option>
+        <option>Listed</option>
+        <option>Reserved</option>
+        <option>Sold</option>
+        <option>Donated</option>
+      </select>
+    </div>
+    <div>
+      <label for="binId">Storage Bin</label>
+      <select id="binId">
+        <option value="">No bin assigned</option>
+      </select>
+    </div>
+    <div>
+      <label for="picture">Picture URL</label>
+      <input id="picture" placeholder="Paste an image URL">
+    </div>
+  </div>
+
+  <label for="notes">Notes / Condition / Flaws</label>
+  <textarea id="notes" placeholder="Condition, measurements, flaws, or other details..."></textarea>
+
+  <div class="actions">
+    <button class="primary" onclick="saveItem()">Save Item</button>
+    <button class="secondary" onclick="clearItemForm()">Clear Form</button>
+    <button class="secondary" onclick="openPanel('items')">Cancel</button>
+  </div>
+</section>
+
+<!-- BINS -->
+<section id="bins" class="panel">
+  <h2>Storage Bins</h2>
+  <div id="binList"></div>
+
+  <h3>Add a New Bin</h3>
+  <div class="grid">
+    <div>
+      <label for="newBinId">Bin ID *</label>
+      <input id="newBinId" placeholder="Example: BIN-011">
+    </div>
+    <div>
+      <label for="newBinLocation">Storage Location</label>
+      <input id="newBinLocation" placeholder="Example: Closet">
+    </div>
+  </div>
+  <label for="newBinDescription">Bin Description / Size</label>
+  <input id="newBinDescription" placeholder="Example: Winter clothing">
+  <div class="actions">
+    <button class="primary" onclick="addBin()">Create Bin</button>
+  </div>
+</section>
+
+</main>
+
+<!-- Hidden form target for cross-origin POST requests -->
+<iframe name="apiFrame" id="apiFrame" style="display:none"></iframe>
+
+<script>
+// --------------------------------------------------
+// CONFIGURATION
+// Add your deployed Apps Script web app URL here.
+// It should end in /exec
+// --------------------------------------------------
+
+const API_URL = "https://script.google.com/macros/s/AKfycbycLBkOBM36jW7ovls47xG8zdKWp5yBCFfI3BPEEodrxM18W1oTLEe2p3WHBs0MX7E/exec";
+
+let inventory = [];
+let bins = [];
+let scanner = null;
+let scannerRunning = false;
+let selectedPhoto = null;
+
+// --------------------------------------------------
+// GENERAL HELPERS
+// --------------------------------------------------
+
+function showNotice(message, type = "success") {
+  const el = document.getElementById("notice");
+  el.textContent = message;
+  el.className = "notice show " + type;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+function checkConnection() {
+  return API_URL &&
+    API_URL.startsWith("https://") &&
+    !API_URL.includes("PASTE_YOUR");
+}
+
+function openPanel(id) {
+  document.querySelectorAll(".panel").forEach(panel => {
+    panel.classList.toggle("active", panel.id === id);
+  });
+
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.classList.toggle("active", tab.dataset.panel === id);
+  });
+
+  if (id === "items") renderItems();
+  if (id === "bins") renderBins();
+  if (id === "add") populateBinSelect();
+}
+
+document.querySelectorAll(".tab").forEach(tab => {
+  tab.addEventListener("click", () => openPanel(tab.dataset.panel));
+});
+
+// --------------------------------------------------
+// API: CROSS-ORIGIN JSONP GET
+// --------------------------------------------------
+
+function apiGet(params) {
+  return new Promise((resolve, reject) => {
+    if (!checkConnection()) {
+      reject(new Error("The Apps Script web-app URL has not been configured."));
+      return;
+    }
+
+    const callbackName =
+      "vintedCallback_" + Date.now() + "_" +
+      Math.floor(Math.random() * 100000);
+
+    const script = document.createElement("script");
+    const query = new URLSearchParams({
+      ...params,
+      callback: callbackName
+    });
+
+    const timeout = setTimeout(() => {
+      cleanup();
+      reject(new Error("The spreadsheet did not respond. Check your web-app deployment."));
+    }, 15000);
+
+    function cleanup() {
+      clearTimeout(timeout);
+      delete window[callbackName];
+      script.remove();
+    }
+
+    window[callbackName] = data => {
+      cleanup();
+      resolve(data);
+    };
+
+    script.onerror = () => {
+      cleanup();
+      reject(new Error("Could not connect to the spreadsheet."));
+    };
+
+    script.src = API_URL + "?" + query.toString();
+    document.body.appendChild(script);
+  });
+}
+
+// --------------------------------------------------
+// API: FORM POST
+// The Apps Script endpoint receives the payload.
+// --------------------------------------------------
+
+function apiPost(payload) {
+  return new Promise((resolve, reject) => {
+    if (!checkConnection()) {
+      reject(new Error("The Apps Script web-app URL has not been configured."));
+      return;
+    }
+
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = API_URL;
+    form.target = "apiFrame";
+    form.style.display = "none";
+
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "payload";
+    input.value = JSON.stringify(payload);
+
+    form.appendChild(input);
+    document.body.appendChild(form);
+
+    form.submit();
+    form.remove();
+
+    // The cross-origin response cannot be read by this page.
+    // The page refreshes its data after the write request.
+    setTimeout(() => resolve({ submitted: true }), 1800);
+  });
+}
+
+// --------------------------------------------------
+// LOAD SPREADSHEET DATA
+// --------------------------------------------------
+
+async function loadInventory() {
+  try {
+    const [itemResult, binResult] = await Promise.all([
+      apiGet({ action: "items" }),
+      apiGet({ action: "bins" })
+    ]);
+
+    if (!itemResult.success) throw new Error(itemResult.error);
+    if (!binResult.success) throw new Error(binResult.error);
+
+    inventory = itemResult.items || [];
+    bins = binResult.bins || [];
+
+    document.getElementById("connectionStatus").textContent = "Connected";
+    renderItems();
+    renderBins();
+    populateBinSelect();
+
+    return true;
+  } catch (error) {
+    document.getElementById("connectionStatus").textContent = "Not connected";
+    showNotice(error.message, "error");
+    return false;
+  }
+}
+
+// --------------------------------------------------
+// LOOKUP
+// --------------------------------------------------
+
+async function lookup() {
+  const code = document.getElementById("lookupCode").value.trim();
+  if (!code) {
+    showNotice("Enter a barcode, SKU, or Bin ID.", "error");
+    return;
+  }
+
+  try {
+    const result = await apiGet({
+      action: "lookup",
+      code: code
+    });
+
+    if (!result.success) {
+      document.getElementById("lookupResults").innerHTML = "";
+      showNotice(result.error, "error");
+      return;
+    }
+
+    displayLookup(result);
+  } catch (error) {
+    showNotice(error.message, "error");
+  }
+}
+
+function displayLookup(result) {
+  const target = document.getElementById("lookupResults");
+
+  if (result.type === "item") {
+    const item = result.item;
+    const bin = result.bin;
+
+    target.innerHTML = `
+      <div class="result-card">
+        <span class="status">${escapeHTML(item.status)}</span>
+        <h2>${escapeHTML(item.itemName)}</h2>
+        <p><b>SKU:</b> ${escapeHTML(item.sku)}</p>
+        <p><b>Category:</b> ${escapeHTML(item.category)}</p>
+        <p><b>Size:</b> ${escapeHTML(item.size)}</p>
+        <p><b>Quantity:</b> ${escapeHTML(item.quantity)}</p>
+        <p><b>Bin:</b> ${escapeHTML(item.binId || "Unassigned")}</p>
+        <p><b>Location:</b> ${escapeHTML(bin?.location || "Not assigned")}</p>
+        <p><b>Notes:</b> ${escapeHTML(item.notes)}</p>
+        ${item.picture ? `<p><a href="${escapeHTML(item.picture)}" target="_blank" rel="noopener">View picture</a></p>` : ""}
+        <div class="actions">
+          <button class="primary" onclick="editItem('${escapeHTML(item.sku)}')">Edit Item</button>
+        </div>
+      </div>
+    `;
+  }
+
+  if (result.type === "bin") {
+    const bin = result.bin;
+    const items = result.items || [];
+
+    target.innerHTML = `
+      <div class="result-card">
+        <h2>${escapeHTML(bin.binId)}</h2>
+        <p><b>Location:</b> ${escapeHTML(bin.location)}</p>
+        <p><b>Description:</b> ${escapeHTML(bin.description)}</p>
+        <p><b>Items:</b> ${items.length}</p>
+        <h3>Contents</h3>
+        ${items.length
+          ? items.map(item => `
+            <div class="item-card">
+              <div>
+                <strong>${escapeHTML(item.itemName)}</strong>
+                <p>SKU: ${escapeHTML(item.sku)}</p>
+                <p>Size: ${escapeHTML(item.size)} · Qty: ${escapeHTML(item.quantity)}</p>
+              </div>
+              <button class="secondary" onclick="editItem('${escapeHTML(item.sku)}')">Edit</button>
+            </div>
+          `).join("")
+          : `<p class="muted">This bin is currently empty.</p>`
+        }
+      </div>
+    `;
+  }
+}
+
+// --------------------------------------------------
+// ALL ITEMS
+// --------------------------------------------------
+
+function renderItems() {
+  const search = (document.getElementById("itemSearch")?.value || "")
+    .toLowerCase();
+
+  const filtered = inventory.filter(item =>
+    [
+      item.sku, item.itemName, item.category,
+      item.size, item.binId, item.status, item.notes
+    ].some(value => String(value || "").toLowerCase().includes(search))
+  );
+
+  const list = document.getElementById("itemList");
+
+  if (!filtered.length) {
+    list.innerHTML = `<p class="muted">No matching items found.</p>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(item => `
+    <div class="item-card">
+      <div>
+        <strong>${escapeHTML(item.itemName)}</strong>
+        <p>SKU: ${escapeHTML(item.sku)}</p>
+        <p>${escapeHTML(item.category)} · ${escapeHTML(item.size)}</p>
+        <p>Bin: ${escapeHTML(item.binId || "Unassigned")}</p>
+        <span class="status">${escapeHTML(item.status)}</span>
+      </div>
+      <div class="item-actions">
+        <button class="secondary" onclick="editItem('${escapeHTML(item.sku)}')">Edit</button>
+        <button class="secondary" onclick="moveItemPrompt('${escapeHTML(item.sku)}')">Move</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+// --------------------------------------------------
+// ADD / EDIT ITEM
+// --------------------------------------------------
+
+function clearItemForm() {
+  document.getElementById("originalSku").value = "";
+  document.getElementById("sku").value = "";
+  document.getElementById("itemName").value = "";
+  document.getElementById("category").value = "";
+  document.getElementById("size").value = "";
+  document.getElementById("quantity").value = 1;
+  document.getElementById("status").value = "Available";
+  document.getElementById("binId").value = "";
+  document.getElementById("picture").value = "";
+  document.getElementById("notes").value = "";
+  document.getElementById("itemFormTitle").textContent = "Add New Item";
+  selectedPhoto = null;
+}
+
+function editItem(sku) {
+  const item = inventory.find(entry => String(entry.sku) === String(sku));
+  if (!item) return;
+
+  openPanel("add");
+
+  document.getElementById("originalSku").value = item.sku;
+  document.getElementById("sku").value = item.sku;
+  document.getElementById("itemName").value = item.itemName || "";
+  document.getElementById("category").value = item.category || "";
+  document.getElementById("size").value = item.size || "";
+  document.getElementById("quantity").value = item.quantity || 1;
+  document.getElementById("status").value = item.status || "Available";
+  document.getElementById("picture").value = item.picture || "";
+  document.getElementById("notes").value = item.notes || "";
+
+  populateBinSelect();
+  document.getElementById("binId").value = item.binId || "";
+  document.getElementById("itemFormTitle").textContent = "Edit Item";
+}
+
+async function saveItem() {
+  const originalSku = document.getElementById("originalSku").value.trim();
+
+  const data = {
+    action: originalSku ? "updateItem" : "addItem",
+    originalSku: originalSku,
+    sku: document.getElementById("sku").value.trim(),
+    itemName: document.getElementById("itemName").value.trim(),
+    category: document.getElementById("category").value.trim(),
+    size: document.getElementById("size").value.trim(),
+    quantity: document.getElementById("quantity").value,
+    status: document.getElementById("status").value,
+    binId: document.getElementById("binId").value,
+    picture: document.getElementById("picture").value.trim(),
+    notes: document.getElementById("notes").value.trim()
+  };
+
+  if (!data.sku || !data.itemName) {
+    showNotice("SKU and Item Name are required.", "error");
+    return;
+  }
+
+  try {
+    await apiPost(data);
+    await new Promise(resolve => setTimeout(resolve, 700));
+
+    const loaded = await loadInventory();
+    if (!loaded) return;
+
+    const saved = inventory.some(item =>
+      String(item.sku).toLowerCase() === data.sku.toLowerCase()
+    );
+
+    if (!saved) {
+      showNotice("The save request was sent, but the item was not found after refreshing. Check the spreadsheet and deployment permissions.", "error");
+      return;
+    }
+
+    clearItemForm();
+    showNotice(originalSku ? "Item updated." : "Item added.");
+    openPanel("items");
+
+  } catch (error) {
+    showNotice(error.message, "error");
+  }
+}
+
+// --------------------------------------------------
+// MOVE ITEM
+// --------------------------------------------------
+
+async function moveItemPrompt(sku) {
+  const options = bins.map(bin =>
+    `${bin.binId} — ${bin.location || "No location"}`
+  ).join("\n");
+
+  const destination = prompt(
+    "Enter the destination Bin ID:\n\n" + options
+  );
+
+  if (!destination) return;
+
+  try {
+    await apiPost({
+      action: "moveItem",
+      sku: sku,
+      binId: destination.trim()
+    });
+
+    await new Promise(resolve => setTimeout(resolve, 700));
+    await loadInventory();
+    showNotice("Move request submitted. Check the item's bin to confirm.");
+  } catch (error) {
+    showNotice(error.message, "error");
+  }
+}
+
+// --------------------------------------------------
+// BINS
+// --------------------------------------------------
+
+function renderBins() {
+  const list = document.getElementById("binList");
+
+  if (!bins.length) {
+    list.innerHTML = `<p class="muted">No bins found.</p>`;
+    return;
+  }
+
+  list.innerHTML = bins.map(bin => `
+    <div class="bin-row">
+      <div>
+        <strong>${escapeHTML(bin.binId)}</strong>
+        <div class="small">${escapeHTML(bin.location)}</div>
+        <div class="small">${escapeHTML(bin.description)}</div>
+      </div>
+      <button class="secondary" onclick="scanBin('${escapeHTML(bin.binId)}')">View</button>
+    </div>
+  `).join("");
+}
+
+function populateBinSelect() {
+  const select = document.getElementById("binId");
+  const current = select.value;
+
+  select.innerHTML = `<option value="">No bin assigned</option>` +
+    bins.map(bin => `
+      <option value="${escapeHTML(bin.binId)}">
+        ${escapeHTML(bin.binId)} — ${escapeHTML(bin.location || bin.description)}
+      </option>
+    `).join("");
+
+  if (bins.some(bin => bin.binId === current)) {
+    select.value = current;
+  }
+}
+
+async function addBin() {
+  const data = {
+    action: "addBin",
+    binId: document.getElementById("newBinId").value.trim(),
+    location: document.getElementById("newBinLocation").value.trim(),
+    description: document.getElementById("newBinDescription").value.trim()
+  };
+
+  if (!data.binId) {
+    showNotice("Enter a Bin ID.", "error");
+    return;
+  }
+
+  try {
+    await apiPost(data);
+    await new Promise(resolve => setTimeout(resolve, 700));
+
+    const loaded = await loadInventory();
+    if (!loaded) return;
+
+    if (!bins.some(bin =>
+      bin.binId.toLowerCase() === data.binId.toLowerCase()
+    )) {
+      showNotice("The bin was not found after refreshing. Check the spreadsheet and deployment permissions.", "error");
+      return;
+    }
+
+    document.getElementById("newBinId").value = "";
+    document.getElementById("newBinLocation").value = "";
+    document.getElementById("newBinDescription").value = "";
+
+    showNotice("Bin added.");
+    renderBins();
+
+  } catch (error) {
+    showNotice(error.message, "error");
+  }
+}
+
+function scanBin(binId) {
+  document.getElementById("lookupCode").value = binId;
+  openPanel("scanner");
+  lookup();
+}
+
+// --------------------------------------------------
+// CAMERA SCANNER
+// --------------------------------------------------
+
+async function startScanner() {
+  if (typeof Html5Qrcode === "undefined") {
+    showNotice("The scanner library did not load. Check your internet connection.", "error");
+    return;
+  }
+
+  if (scannerRunning) return;
+
+  try {
+    scanner = new Html5Qrcode("reader");
+
+    await scanner.start(
+      { facingMode: "environment" },
+      {
+        fps: 10,
+        qrbox: { width: 250, height: 180 }
+      },
+      async decodedText => {
+        document.getElementById("lookupCode").value = decodedText;
+        await stopScanner();
+        lookup();
+      },
+      () => {}
+    );
+
+    scannerRunning = true;
+
+  } catch (error) {
+    showNotice(
+      "Camera could not start. Allow camera access and open this page through HTTPS. You can still enter a barcode manually.",
+      "error"
+    );
+  }
+}
+
+async function stopScanner() {
+  if (scanner && scannerRunning) {
+    try {
+      await scanner.stop();
+      scanner.clear();
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+
+  scannerRunning = false;
+}
+
+// --------------------------------------------------
+// STARTUP
+// --------------------------------------------------
+
+window.addEventListener("load", () => {
+  if (checkConnection()) {
+    loadInventory();
+  } else {
+    showNotice(
+      "The page is ready. The spreadsheet connection will activate after the Apps Script web-app URL is added.",
+      "error"
+    );
+  }
+});
+</script>
+
+</body>
+</html>
