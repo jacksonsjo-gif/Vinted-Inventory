@@ -284,11 +284,22 @@ textarea { min-height: 80px; resize: vertical; }
         <option value="">No bin assigned</option>
       </select>
     </div>
-    <div>
-      <label for="picture">Picture URL</label>
-      <input id="picture" placeholder="Paste an image URL">
-    </div>
-  </div>
+   
+<div>
+  <label for="photoFile">Item Photo</label>
+  <input
+    id="photoFile"
+    type="file"
+    accept="image/*"
+    capture="environment"
+    onchange="handlePhotoSelect(event)"
+  >
+  <p class="muted">Take a picture or choose one from your gallery.</p>
+  <img id="photoPreview" alt="Selected item photo">
+  <p id="currentPhoto"></p>
+  <input type="hidden" id="picture">
+</div>
+
 
   <label for="notes">Notes / Condition / Flaws</label>
   <textarea id="notes" placeholder="Condition, measurements, flaws, or other details..."></textarea>
@@ -627,6 +638,67 @@ function renderItems() {
 // ADD / EDIT ITEM
 // --------------------------------------------------
 
+async function handlePhotoSelect(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    showNotice("Please select an image.", "error");
+    return;
+  }
+
+  try {
+    const image = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    image.onload = () => {
+      const maxDimension = 1600;
+      const scale = Math.min(
+        1,
+        maxDimension / Math.max(image.width, image.height)
+      );
+
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(image.width * scale);
+      canvas.height = Math.round(image.height * scale);
+
+      const context = canvas.getContext("2d");
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+      canvas.toBlob(blob => {
+        URL.revokeObjectURL(objectUrl);
+
+        if (!blob || blob.size > 5 * 1024 * 1024) {
+          showNotice("Could not prepare photo. Try a smaller image.", "error");
+          return;
+        }
+
+        const reader = new FileReader();
+
+        reader.onload = () => {
+          selectedPhoto = reader.result;
+          const preview = document.getElementById("photoPreview");
+          preview.src = selectedPhoto;
+          preview.style.display = "block";
+          showNotice("Photo ready to upload.");
+        };
+
+        reader.readAsDataURL(blob);
+      }, "image/jpeg", 0.80);
+    };
+
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      showNotice("Could not open that image.", "error");
+    };
+
+    image.src = objectUrl;
+
+  } catch (error) {
+    showNotice("Could not prepare photo: " + error.message, "error");
+  }
+}
+
 function clearItemForm() {
   document.getElementById("originalSku").value = "";
   document.getElementById("sku").value = "";
@@ -640,6 +712,10 @@ function clearItemForm() {
   document.getElementById("notes").value = "";
   document.getElementById("itemFormTitle").textContent = "Add New Item";
   selectedPhoto = null;
+ document.getElementById("photoFile").value = "";
+document.getElementById("photoPreview").src = "";
+document.getElementById("photoPreview").style.display = "none";
+document.getElementById("currentPhoto").textContent = ""; 
 }
 
 function editItem(sku) {
@@ -687,7 +763,16 @@ async function saveItem() {
 
   try {
     await apiPost(data);
-    await new Promise(resolve => setTimeout(resolve, 700));
+
+if (selectedPhoto) {
+  await apiPost({
+    action: "uploadPhoto",
+    sku: data.sku,
+    base64: selectedPhoto
+  });
+}
+
+await new Promise(resolve => setTimeout(resolve, 700));
 
     const loaded = await loadInventory();
     if (!loaded) return;
