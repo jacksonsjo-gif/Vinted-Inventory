@@ -244,6 +244,7 @@ textarea { min-height: 80px; resize: vertical; }
   <p class="muted">Enter the details you want saved to your inventory spreadsheet.</p>
 
   <input type="hidden" id="originalSku">
+  <input type="hidden" id="picture">
 
   <div class="grid">
     <div>
@@ -283,21 +284,19 @@ textarea { min-height: 80px; resize: vertical; }
         <option value="">No bin assigned</option>
       </select>
     </div>
-   
-<div>
-  <label for="photoFile">Item Photo</label>
-  <input
-    id="photoFile"
-    type="file"
-    accept="image/*"
-    onchange="handlePhotoSelect(event)"
-  >
-  <p class="muted">Take a picture or choose one from your gallery.</p>
-  <img id="photoPreview" alt="Selected item photo">
-  <p id="currentPhoto"></p>
-  <input type="hidden" id="picture">
-</div>
-
+    <div>
+      <label for="photoFile">Item Photo</label>
+      <input
+        id="photoFile"
+        type="file"
+        accept="image/*"
+        onchange="handlePhotoSelect(event)"
+      >
+      <p class="muted">Take a picture or choose one from your gallery.</p>
+      <img id="photoPreview" alt="Selected item photo">
+      <p id="currentPhoto" class="small"></p>
+    </div>
+  </div>
 
   <label for="notes">Notes / Condition / Flaws</label>
   <textarea id="notes" placeholder="Condition, measurements, flaws, or other details..."></textarea>
@@ -340,8 +339,6 @@ textarea { min-height: 80px; resize: vertical; }
 <script>
 // --------------------------------------------------
 // CONFIGURATION
-// Add your deployed Apps Script web app URL here.
-// It should end in /exec
 // --------------------------------------------------
 
 const API_URL = "https://script.google.com/macros/s/AKfycbycLBkOBM36jW7ovls47xG8zdKWp5yBCFfI3BPEEodrxM18W1oTLEe2p3WHBs0MX7E/exec";
@@ -446,7 +443,6 @@ function apiGet(params) {
 
 // --------------------------------------------------
 // API: FORM POST
-// The Apps Script endpoint receives the payload.
 // --------------------------------------------------
 
 function apiPost(payload) {
@@ -473,8 +469,6 @@ function apiPost(payload) {
     form.submit();
     form.remove();
 
-    // The cross-origin response cannot be read by this page.
-    // The page refreshes its data after the write request.
     setTimeout(() => resolve({ submitted: true }), 1800);
   });
 }
@@ -544,6 +538,7 @@ function displayLookup(result) {
   if (result.type === "item") {
     const item = result.item;
     const bin = result.bin;
+    const urls = String(item.picture || "").split(/\r?\n/).filter(Boolean);
 
     target.innerHTML = `
       <div class="result-card">
@@ -556,7 +551,7 @@ function displayLookup(result) {
         <p><b>Bin:</b> ${escapeHTML(item.binId || "Unassigned")}</p>
         <p><b>Location:</b> ${escapeHTML(bin?.location || "Not assigned")}</p>
         <p><b>Notes:</b> ${escapeHTML(item.notes)}</p>
-        ${item.picture ? `<p><a href="${escapeHTML(item.picture)}" target="_blank" rel="noopener">View picture</a></p>` : ""}
+        ${urls.map((url, idx) => `<p><a href="${escapeHTML(url)}" target="_blank" rel="noopener">View picture ${urls.length > 1 ? idx + 1 : ""}</a></p>`).join("")}
         <div class="actions">
           <button class="primary" onclick="editItem('${escapeHTML(item.sku)}')">Edit Item</button>
         </div>
@@ -709,11 +704,12 @@ function clearItemForm() {
   document.getElementById("picture").value = "";
   document.getElementById("notes").value = "";
   document.getElementById("itemFormTitle").textContent = "Add New Item";
+
   selectedPhoto = null;
- document.getElementById("photoFile").value = "";
-document.getElementById("photoPreview").src = "";
-document.getElementById("photoPreview").style.display = "none";
-document.getElementById("currentPhoto").textContent = ""; 
+  document.getElementById("photoFile").value = "";
+  document.getElementById("photoPreview").src = "";
+  document.getElementById("photoPreview").style.display = "none";
+  document.getElementById("currentPhoto").textContent = "";
 }
 
 function editItem(sku) {
@@ -721,6 +717,11 @@ function editItem(sku) {
   if (!item) return;
 
   openPanel("add");
+
+  selectedPhoto = null;
+  document.getElementById("photoFile").value = "";
+  document.getElementById("photoPreview").src = "";
+  document.getElementById("photoPreview").style.display = "none";
 
   document.getElementById("originalSku").value = item.sku;
   document.getElementById("sku").value = item.sku;
@@ -731,6 +732,14 @@ function editItem(sku) {
   document.getElementById("status").value = item.status || "Available";
   document.getElementById("picture").value = item.picture || "";
   document.getElementById("notes").value = item.notes || "";
+
+  const currentPhotoEl = document.getElementById("currentPhoto");
+  if (item.picture) {
+    const firstUrl = String(item.picture).split(/\r?\n/)[0];
+    currentPhotoEl.innerHTML = `<a href="${escapeHTML(firstUrl)}" target="_blank" rel="noopener">View existing saved photo</a>`;
+  } else {
+    currentPhotoEl.textContent = "";
+  }
 
   populateBinSelect();
   document.getElementById("binId").value = item.binId || "";
@@ -751,7 +760,8 @@ async function saveItem() {
     status: document.getElementById("status").value,
     binId: document.getElementById("binId").value,
     picture: document.getElementById("picture").value.trim(),
-    notes: document.getElementById("notes").value.trim()
+    notes: document.getElementById("notes").value.trim(),
+    base64: selectedPhoto || ""
   };
 
   if (!data.sku || !data.itemName) {
@@ -762,15 +772,7 @@ async function saveItem() {
   try {
     await apiPost(data);
 
-if (selectedPhoto) {
-  await apiPost({
-    action: "uploadPhoto",
-    sku: data.sku,
-    base64: selectedPhoto
-  });
-}
-
-await new Promise(resolve => setTimeout(resolve, 3000));
+    await new Promise(resolve => setTimeout(resolve, selectedPhoto ? 3500 : 1200));
 
     const loaded = await loadInventory();
     if (!loaded) return;
