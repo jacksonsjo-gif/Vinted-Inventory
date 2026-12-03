@@ -772,7 +772,7 @@ if (selectedPhoto) {
   });
 }
 
-await new Promise(resolve => setTimeout(resolve, 700));
+await new Promise(resolve => setTimeout(resolve, 3000));
 
     const loaded = await loadInventory();
     if (!loaded) return;
