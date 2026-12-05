@@ -253,7 +253,9 @@ textarea { min-height: 80px; resize: vertical; }
     </div>
     <div>
       <label for="itemName">Item Name *</label>
-      <input id="itemName" placeholder="Example: Carhartt Jacket">
+     <select id="category">
+  <option value="">Select category</option>
+</select>
     </div>
     <div>
       <label for="category">Category</label>
@@ -270,10 +272,8 @@ textarea { min-height: 80px; resize: vertical; }
     <div>
       <label for="status">Status</label>
       <select id="status">
-        <option>Unlisted</option>
-        <option>Listed</option>
-        <option>Sold</option>
-      </select>
+  <option value="">Loading statuses...</option>
+</select>
     </div>
     <div>
       <label for="binId">Storage Bin</label>
@@ -473,13 +473,54 @@ function apiPost(payload) {
 // --------------------------------------------------
 // LOAD SPREADSHEET DATA
 // --------------------------------------------------
+let dropdownOptions = null;
 
+function fillDropdown(id, values, selected, placeholder) {
+  const select = document.getElementById(id);
+  values = [...new Set(values.map(String).filter(Boolean))];
+
+  select.replaceChildren(new Option(placeholder, ""));
+
+  values.forEach(value => {
+    select.add(new Option(value, value));
+  });
+
+  if (selected && !values.includes(selected)) {
+    select.add(new Option(selected + " (old value)", selected));
+  }
+
+  select.value = selected || "";
+}
+
+function populateItemOptions(
+  category = document.getElementById("category").value,
+  status = document.getElementById("status").value
+) {
+  if (!dropdownOptions) return;
+
+  const statuses = dropdownOptions.statuses;
+
+  fillDropdown("category", dropdownOptions.categories,
+    category, "Select category");
+
+  fillDropdown("status", statuses,
+    status || (statuses.includes("Unlisted")
+      ? "Unlisted" : statuses[0]),
+    "Select status");
+}
+  
 async function loadInventory() {
   try {
-    const [itemResult, binResult] = await Promise.all([
-      apiGet({ action: "items" }),
-      apiGet({ action: "bins" })
-    ]);
+    const [itemResult, binResult, optionResult] = await Promise.all([
+  apiGet({ action: "items" }),
+  apiGet({ action: "bins" }),
+  apiGet({ action: "options" })
+]);
+
+if (!optionResult.success) throw new Error(optionResult.error);
+
+dropdownOptions = optionResult;
+populateItemOptions();
 
     if (!itemResult.success) throw new Error(itemResult.error);
     if (!binResult.success) throw new Error(binResult.error);
@@ -696,7 +737,7 @@ function clearItemForm() {
   document.getElementById("category").value = "";
   document.getElementById("size").value = "";
   document.getElementById("quantity").value = 1;
-  document.getElementById("status").value = "Available";
+  populateItemOptions("", "");
   document.getElementById("binId").value = "";
   document.getElementById("picture").value = "";
   document.getElementById("notes").value = "";
@@ -726,7 +767,7 @@ function editItem(sku) {
   document.getElementById("category").value = item.category || "";
   document.getElementById("size").value = item.size || "";
   document.getElementById("quantity").value = item.quantity || 1;
-  document.getElementById("status").value = item.status || "Available";
+  populateItemOptions(item.category || "", item.status || "");
   document.getElementById("picture").value = item.picture || "";
   document.getElementById("notes").value = item.notes || "";
 
@@ -744,6 +785,10 @@ function editItem(sku) {
 }
 
 async function saveItem() {
+  if (!dropdownOptions) {
+  showNotice("Dropdowns have not loaded. Refresh the app.", "error");
+  return;
+}
   const originalSku = document.getElementById("originalSku").value.trim();
 
   const data = {
