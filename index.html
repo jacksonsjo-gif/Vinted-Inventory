@@ -504,10 +504,8 @@ function populateItemOptions(
   fillDropdown("category", dropdownOptions.categories,
     category, "Select category");
 
-  fillDropdown("status", statuses,
-    status || (statuses.includes("Unlisted")
-      ? "Unlisted" : statuses[0]),
-    "Select status");
+ fillDropdown("status", statuses,
+  status, "Select status");
 }
   
 async function loadInventory() {
