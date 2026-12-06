@@ -581,7 +581,27 @@ async function lookup() {
     showNotice(error.message, "error");
   }
 }
+function binPhotoThumbnail(item) {
+  const url = String(item.picture || "")
+    .split(/\r?\n/)[0].trim();
 
+  const match = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+
+  if (!match) return "";
+
+  return `
+    <a href="${escapeHTML(url)}" target="_blank" rel="noopener">
+      <img
+        src="https://drive.google.com/thumbnail?id=${match[1]}&sz=w200"
+        style="width:75px;height:75px;object-fit:cover;border-radius:8px;"
+        loading="lazy"
+        alt="Item photo"
+        onerror="this.hidden=true;this.nextElementSibling.hidden=false;"
+      >
+      <span hidden>View photo</span>
+    </a>
+  `;
+}
 function displayLookup(result) {
   const target = document.getElementById("lookupResults");
 
@@ -621,20 +641,23 @@ function displayLookup(result) {
         <h2>${escapeHTML(bin.binId)}</h2>
         <p><b>Location:</b> ${escapeHTML(bin.location)}</p>
         <p><b>Description:</b> ${escapeHTML(bin.description)}</p>
-        <p><b>Items:</b> ${items.length}</p>
-        <h3>Contents</h3>
-        ${items.length
-          ? items.map(item => `
-            <div class="item-card">
-              <div>
-                <strong>${escapeHTML(item.itemName)}</strong>
-                <p>SKU: ${escapeHTML(item.sku)}</p>
-                <p>Size: ${escapeHTML(item.size)} · Qty: ${escapeHTML(item.quantity)}</p>
-              </div>
-              <button class="secondary" onclick="editItem('${escapeHTML(item.sku)}')">Edit</button>
-            </div>
-          `).join("")
-          : `<p class="muted">This bin is currently empty.</p>`
+<p><b>Items:</b> ${items.length}</p>
+<h3>Contents</h3>
+${items.length
+  ? items.map(item => `
+    <div class="item-card">
+      <div style="display:flex;gap:12px;align-items:center;">
+        ${binPhotoThumbnail(item)}
+        <div>
+          <strong>${escapeHTML(item.itemName)}</strong>
+          <p>SKU: ${escapeHTML(item.sku)}</p>
+          <p>Size: ${escapeHTML(item.size)} · Qty: ${escapeHTML(item.quantity)}</p>
+        </div>
+      </div>
+      <button class="secondary" onclick="editItem('${escapeHTML(item.sku)}')">Edit</button>
+    </div>
+  `).join("")
+  : `<p class="muted">This bin is currently empty.</p>`
         }
       </div>
     `;
