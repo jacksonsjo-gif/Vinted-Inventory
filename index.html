@@ -261,6 +261,19 @@ textarea { min-height: 80px; resize: vertical; }
   <select id="category">
     <option value="">Select category</option>
   </select>
+</div><div>
+  <label for="material">Material</label>
+  <input id="material" placeholder="Example: 100% Cotton">
+</div>
+
+<div>
+  <label for="colorPattern">Color / Pattern</label>
+  <input id="colorPattern" placeholder="Example: Olive Green Argyle">
+</div>
+
+<div>
+  <label for="brand">Brand</label>
+  <input id="brand" placeholder="Example: Eddie Bauer">
 </div>
     <div>
       <label for="size">Size / Variant</label>
@@ -583,6 +596,9 @@ function displayLookup(result) {
         <h2>${escapeHTML(item.itemName)}</h2>
         <p><b>SKU:</b> ${escapeHTML(item.sku)}</p>
         <p><b>Category:</b> ${escapeHTML(item.category)}</p>
+        <p><b>Material:</b> ${escapeHTML(item.material || "")}</p>
+        <p><b>Color / Pattern:</b> ${escapeHTML(item.colorPattern || "")}</p>
+        <p><b>Brand:</b> ${escapeHTML(item.brand || "")}</p>
         <p><b>Size:</b> ${escapeHTML(item.size)}</p>
         <p><b>Quantity:</b> ${escapeHTML(item.quantity)}</p>
         <p><b>Bin:</b> ${escapeHTML(item.binId || "Unassigned")}</p>
@@ -636,6 +652,7 @@ function renderItems() {
   const filtered = inventory.filter(item =>
     [
       item.sku, item.itemName, item.category,
+      item.material, item.colorPattern, item.brand,
       item.size, item.binId, item.status, item.notes
     ].some(value => String(value || "").toLowerCase().includes(search))
   );
@@ -734,6 +751,9 @@ function clearItemForm() {
   document.getElementById("sku").value = "";
   document.getElementById("itemName").value = "";
   document.getElementById("category").value = "";
+  document.getElementById("material").value = "";
+  document.getElementById("colorPattern").value = "";
+  document.getElementById("brand").value = "";
   document.getElementById("size").value = "";
   document.getElementById("quantity").value = 1;
   populateItemOptions("", "");
@@ -764,6 +784,9 @@ function editItem(sku) {
   document.getElementById("sku").value = item.sku;
   document.getElementById("itemName").value = item.itemName || "";
   document.getElementById("category").value = item.category || "";
+  document.getElementById("material").value = item.material || "";
+  document.getElementById("colorPattern").value = item.colorPattern || "";
+  document.getElementById("brand").value = item.brand || "";
   document.getElementById("size").value = item.size || "";
   document.getElementById("quantity").value = item.quantity || 1;
   populateItemOptions(item.category || "", item.status || "");
@@ -796,6 +819,9 @@ async function saveItem() {
     sku: document.getElementById("sku").value.trim(),
     itemName: document.getElementById("itemName").value.trim(),
     category: document.getElementById("category").value.trim(),
+    material: document.getElementById("material").value.trim(),
+    colorPattern: document.getElementById("colorPattern").value.trim(),
+    brand: document.getElementById("brand").value.trim(),
     size: document.getElementById("size").value.trim(),
     quantity: document.getElementById("quantity").value,
     status: document.getElementById("status").value,
