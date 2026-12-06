@@ -688,8 +688,9 @@ function renderItems() {
   }
 
   list.innerHTML = filtered.map(item => `
-    <div class="item-card">
-      <div>
+  <div class="item-card">
+  ${binPhotoThumbnail(item)}
+  <div style="flex:1;">
         <strong>${escapeHTML(item.itemName)}</strong>
         <p>SKU: ${escapeHTML(item.sku)}</p>
         <p>${escapeHTML(item.category)} · ${escapeHTML(item.size)}</p>
@@ -934,6 +935,12 @@ function renderBins() {
         <div class="small">${escapeHTML(bin.location)}</div>
         <div class="small">${escapeHTML(bin.description)}</div>
       </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+  ${inventory
+    .filter(item => item.binId === bin.binId)
+    .map(item => binPhotoThumbnail(item))
+    .join("")}
+</div>
       <button class="secondary" onclick="scanBin('${escapeHTML(bin.binId)}')">View</button>
     </div>
   `).join("");
